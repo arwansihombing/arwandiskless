@@ -301,25 +301,39 @@ pub async fn run_master_service(
 }
 
 #[cfg(windows)]
-pub fn start_windows_service_dispatcher(config_path: PathBuf) -> Result<()> {
+mod windows_scm {
+    use super::{run_master_service, WINDOWS_SERVICE_NAME};
+    use anyhow::Result;
+    use arwan_shared::AppConfig;
     use std::ffi::OsString;
+    use std::path::PathBuf;
+    use std::sync::Mutex;
     use std::time::Duration;
+    use tokio::sync::watch;
     use windows_service::service::{
         ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus,
         ServiceType,
     };
     use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
-    use windows_service::service_dispatcher;
+    use windows_service::{define_windows_service, service_dispatcher};
 
-    static CONFIG_PATH: parking_lot::Mutex<Option<PathBuf>> = parking_lot::Mutex::new(None);
-    *CONFIG_PATH.lock() = Some(config_path);
+    static CONFIG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-    windows_service::define_windows_service!(ffi_service_main, my_service_main);
+    define_windows_service!(ffi_service_main, my_service_main);
+
+    pub fn start(config_path: PathBuf) -> Result<()> {
+        if let Ok(mut guard) = CONFIG_PATH.lock() {
+            *guard = Some(config_path);
+        }
+        service_dispatcher::start(WINDOWS_SERVICE_NAME, ffi_service_main)?;
+        Ok(())
+    }
 
     fn my_service_main(_arguments: Vec<OsString>) {
         let cfg = CONFIG_PATH
             .lock()
-            .clone()
+            .ok()
+            .and_then(|guard| guard.clone())
             .unwrap_or_else(AppConfig::default_config_path);
         let (stop_tx, stop_rx) = watch::channel(false);
 
@@ -342,6 +356,16 @@ pub fn start_windows_service_dispatcher(config_path: PathBuf) -> Result<()> {
 
         let _ = status_handle.set_service_status(ServiceStatus {
             service_type: ServiceType::OWN_PROCESS,
+            current_state: ServiceState::StartPending,
+            controls_accepted: ServiceControlAccept::empty(),
+            exit_code: ServiceExitCode::Win32(0),
+            checkpoint: 1,
+            wait_hint: Duration::from_secs(5),
+            process_id: None,
+        });
+
+        let _ = status_handle.set_service_status(ServiceStatus {
+            service_type: ServiceType::OWN_PROCESS,
             current_state: ServiceState::Running,
             controls_accepted: ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
             exit_code: ServiceExitCode::Win32(0),
@@ -350,11 +374,12 @@ pub fn start_windows_service_dispatcher(config_path: PathBuf) -> Result<()> {
             process_id: None,
         });
 
-        let rt = tokio::runtime::Builder::new_multi_thread()
+        if let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
-            .expect("tokio runtime");
-        let _ = rt.block_on(run_master_service(cfg, Some(stop_rx)));
+        {
+            let _ = rt.block_on(run_master_service(cfg, Some(stop_rx)));
+        }
 
         let _ = status_handle.set_service_status(ServiceStatus {
             service_type: ServiceType::OWN_PROCESS,
@@ -366,7 +391,9 @@ pub fn start_windows_service_dispatcher(config_path: PathBuf) -> Result<()> {
             process_id: None,
         });
     }
+}
 
-    service_dispatcher::start(WINDOWS_SERVICE_NAME, ffi_service_main)?;
-    Ok(())
+#[cfg(windows)]
+pub fn start_windows_service_dispatcher(config_path: PathBuf) -> Result<()> {
+    windows_scm::start(config_path)
 }

@@ -181,7 +181,7 @@ impl IscsiSession {
                     return Ok(());
                 }
                 other => {
-                    warn!(%self.peer, opcode = other, "Unsupported iSCSI opcode");
+                    warn!(peer = %self.peer, opcode = other, "Unsupported iSCSI opcode");
                     bail!("Unsupported iSCSI opcode 0x{:02X}", other);
                 }
             }

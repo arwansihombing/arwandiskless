@@ -19,7 +19,6 @@
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perMachine"
-             Platform="x64"
              Description="Native Rust Windows Diskless SAN-Boot Server, Console, and Master Image Tool" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of Arwan Diskless Server is already installed." />

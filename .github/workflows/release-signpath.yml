@@ -17,12 +17,40 @@ jobs:
         working-directory: arwan-diskless
     steps:
       - name: Checkout Open-Source Repository (Apache-2.0)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Rust Stable (x86_64-pc-windows-msvc)
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Ensure WiX Toolset v3 (candle.exe / light.exe)
+        shell: pwsh
+        run: |
+          $wixBin = $null
+          if (Get-Command candle.exe -ErrorAction SilentlyContinue) {
+            $wixBin = Split-Path (Get-Command candle.exe).Source
+          } elseif ($env:WIX -and (Test-Path (Join-Path $env:WIX "bin\candle.exe"))) {
+            $wixBin = Join-Path $env:WIX "bin"
+          } else {
+            $existing = Get-ChildItem -Path "${env:ProgramFiles(x86)}" -Directory -Filter "WiX Toolset v3*" -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending | Select-Object -First 1
+            if ($existing -and (Test-Path (Join-Path $existing.FullName "bin\candle.exe"))) {
+              $wixBin = Join-Path $existing.FullName "bin"
+            }
+          }
+
+          if (-not $wixBin) {
+            choco install wixtoolset --version 3.14.1 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install WiX Toolset v3.14.1 via Chocolatey" }
+            $installed = Get-ChildItem -Path "${env:ProgramFiles(x86)}" -Directory -Filter "WiX Toolset v3*" -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending | Select-Object -First 1
+            if (-not $installed) { throw "WiX Toolset v3 installation directory not found" }
+            $wixBin = Join-Path $installed.FullName "bin"
+          }
+
+          Write-Host "Using WiX Toolset v3 at: $wixBin"
+          $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Run Workspace Unit Tests
         run: cargo test --workspace

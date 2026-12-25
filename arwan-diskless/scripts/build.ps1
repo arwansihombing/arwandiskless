@@ -21,10 +21,12 @@ try {
     if (-not $SkipTests) {
         Write-Host "=== 2. Running workspace unit tests ===" -ForegroundColor Cyan
         cargo test --workspace
+        if ($LASTEXITCODE -ne 0) { throw "cargo test failed with exit code $LASTEXITCODE" }
     }
 
     Write-Host "=== 3. Building release binaries (service, console, image-tool) ===" -ForegroundColor Cyan
     cargo build --release --workspace --target x86_64-pc-windows-msvc
+    if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
 
     $TargetRel = Join-Path $RepoRoot "target\x86_64-pc-windows-msvc\release"
     $StdRel = Join-Path $RepoRoot "target\release"
@@ -38,18 +40,35 @@ try {
     $WixObj = Join-Path $OutDir "main.wixobj"
     $MsiOut = Join-Path $OutDir "arwan-diskless-server.msi"
 
-    if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue) -and $env:WIX) {
-        $wixBin = Join-Path $env:WIX "bin"
-        if (Test-Path $wixBin) {
-            $env:PATH = "$wixBin;$env:PATH"
+    if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+        $candidateBins = @()
+        if ($env:WIX) {
+            $candidateBins += (Join-Path $env:WIX "bin")
+        }
+        $pf86 = ${env:ProgramFiles(x86)}
+        if ($pf86) {
+            $foundWix = Get-ChildItem -Path $pf86 -Directory -Filter "WiX Toolset v3*" -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending
+            foreach ($dir in $foundWix) {
+                $candidateBins += (Join-Path $dir.FullName "bin")
+            }
+        }
+        foreach ($binDir in $candidateBins) {
+            if (Test-Path (Join-Path $binDir "candle.exe")) {
+                $env:PATH = "$binDir;$env:PATH"
+                break
+            }
         }
     }
 
     if (Get-Command candle.exe -ErrorAction SilentlyContinue) {
         candle.exe -arch x64 -ext WixUtilExtension -out $WixObj "wix\main.wxs"
+        if ($LASTEXITCODE -ne 0) { throw "candle.exe failed with exit code $LASTEXITCODE" }
         light.exe -ext WixUtilExtension -out $MsiOut $WixObj
+        if ($LASTEXITCODE -ne 0) { throw "light.exe failed with exit code $LASTEXITCODE" }
     } elseif (Get-Command cargo-wix -ErrorAction SilentlyContinue) {
         cargo wix --nocapture --no-build --output $MsiOut
+        if ($LASTEXITCODE -ne 0) { throw "cargo-wix failed with exit code $LASTEXITCODE" }
     } else {
         throw "WiX Toolset v3 (candle.exe/light.exe) or cargo-wix is required in PATH."
     }

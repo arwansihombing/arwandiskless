@@ -35,7 +35,7 @@ impl ConsoleApp {
         let mut app = Self {
             ipc: IpcClient::from_config(&cfg),
             active_tab: NavTab::Dashboard,
-            last_refresh: Instant::now() - Duration::from_secs(10),
+            last_refresh: Instant::now(),
             connected: false,
             status_banner: "Connecting to ArwanDisklessService via local IPC...".into(),
             snapshot: None,

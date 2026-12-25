@@ -158,8 +158,9 @@ async fn handle_http_boot_conn(
     };
 
     let bytes = if use_ram_cache {
-        if let Some(cached) = ram_cache.read().get(&safe_path).cloned() {
-            cached
+        let cached = ram_cache.read().get(&safe_path).cloned();
+        if let Some(hit) = cached {
+            hit
         } else {
             let loaded = Arc::new(tokio::fs::read(&safe_path).await?);
             ram_cache.write().insert(safe_path.clone(), Arc::clone(&loaded));
