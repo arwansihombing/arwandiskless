@@ -78,12 +78,28 @@ jobs:
 
   sign-via-signpath-foundation:
     needs: build-unsigned-artifacts
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     runs-on: windows-latest
     # SignPath Foundation free code signing applies exclusively to OSI-approved open-source
     # projects built from public repository source with zero proprietary components.
     # Third-party NIC/GPU vendor drivers are NOT bundled or signed by Arwan; they keep their vendor signatures.
     steps:
+      - name: Check SignPath Credentials
+        id: check_signpath
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -or [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID)) {
+            Write-Host "SignPath credentials not configured; skipping signing step (unsigned MSI artifact remains available)."
+            "configured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } else {
+            "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
+
       - name: Submit First-Party EXE & MSI Bundle to SignPath
+        if: steps.check_signpath.outputs.configured == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -96,7 +112,7 @@ jobs:
 
       - name: Publish Signed Release Artifacts
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.check_signpath.outputs.configured == 'true' && startsWith(github.ref, 'refs/tags/v')
         with:
           files: signed-output/*
           body: |
