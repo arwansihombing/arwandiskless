@@ -14,6 +14,7 @@ pub struct LocalDriverRepository {
 }
 
 /// Official vendor driver pack sources for admin-initiated offline repository staging.
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct OfficialVendorPack {
     pub vendor: &'static str,
@@ -22,6 +23,7 @@ pub struct OfficialVendorPack {
     pub note: &'static str,
 }
 
+#[allow(dead_code)]
 pub fn official_vendor_catalog() -> Vec<OfficialVendorPack> {
     vec![
         OfficialVendorPack {

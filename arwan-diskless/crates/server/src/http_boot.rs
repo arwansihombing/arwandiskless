@@ -106,15 +106,17 @@ async fn handle_http_boot_conn(
     let mac = extract_query_param(query_part, "mac").unwrap_or_else(|| "00:00:00:00:00:00".into());
 
     if path_part == "/boot.ipxe" {
-        let cfg = ctx.config.read();
-        let http_port = cfg.http_boot.bind_port;
-        let iscsi_port = cfg.iscsi.bind_port;
-        let iqn = format!(
-            "{}:client-{}",
-            cfg.iscsi.target_iqn_prefix,
-            mac.replace(':', "").to_ascii_lowercase()
-        );
-        drop(cfg);
+        let (http_port, iscsi_port, iqn) = {
+            let cfg = ctx.config.read();
+            let http_port = cfg.http_boot.bind_port;
+            let iscsi_port = cfg.iscsi.bind_port;
+            let iqn = format!(
+                "{}:client-{}",
+                cfg.iscsi.target_iqn_prefix,
+                mac.replace(':', "").to_ascii_lowercase()
+            );
+            (http_port, iscsi_port, iqn)
+        };
 
         ctx.registry.update_stage_only(&mac, BootStage::HttpWinPe);
 

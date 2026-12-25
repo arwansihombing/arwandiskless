@@ -261,11 +261,14 @@ impl IscsiSession {
         data: &[u8],
     ) -> Result<()> {
         let params = parse_kv_pairs(data);
-        let cfg = self.ctx.config.read();
-        let bind_ip = cfg.server.bind_ip;
-        let port = cfg.iscsi.bind_port;
-        let prefix = cfg.iscsi.target_iqn_prefix.clone();
-        drop(cfg);
+        let (bind_ip, port, prefix) = {
+            let cfg = self.ctx.config.read();
+            (
+                cfg.server.bind_ip,
+                cfg.iscsi.bind_port,
+                cfg.iscsi.target_iqn_prefix.clone(),
+            )
+        };
 
         let mut kv = Vec::new();
         if params.get("SendTargets").map(String::as_str) == Some("All") {
