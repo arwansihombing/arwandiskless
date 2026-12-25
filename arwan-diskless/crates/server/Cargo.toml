@@ -1,0 +1,28 @@
+[package]
+name = "arwan-diskless-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "arwan-diskless-service"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+arwan-shared = { path = "../shared-lib" }
+bytes.workspace = true
+chrono.workspace = true
+clap.workspace = true
+parking_lot.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-service.workspace = true

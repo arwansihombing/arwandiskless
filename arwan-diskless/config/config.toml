@@ -1,0 +1,68 @@
+# Arwan Diskless Server Configuration
+# Default install location: %ProgramData%\ArwanDiskless\config.toml
+
+[server]
+bind_ip = "192.168.10.1"
+hostname = "arwan-diskless-01"
+ipc_bind = "127.0.0.1:47890"
+ipc_token_path = "C:\\ProgramData\\ArwanDiskless\\ipc.token"
+log_dir = "C:\\ProgramData\\ArwanDiskless\\logs"
+max_clients = 64
+
+[dhcp]
+enabled = true
+# Set mode = "proxy" when an existing router handles IP assignment (ProxyDHCP on UDP 67/4011),
+# or mode = "authoritative" when Arwan Diskless leases IPs directly.
+mode = "authoritative"
+bind_port = 67
+pool_start = "192.168.10.101"
+pool_end = "192.168.10.180"
+subnet_mask = "255.255.255.0"
+gateway = "192.168.10.1"
+dns_server = "192.168.10.1"
+lease_seconds = 28800
+uefi_ipxe_bootfile = "ipxe.efi"
+ipxe_script_url = "http://192.168.10.1:8080/boot.ipxe"
+worker_concurrency = 128
+
+[tftp]
+enabled = true
+bind_port = 69
+root_dir = "C:\\ProgramData\\ArwanDiskless\\tftpboot"
+default_blksize = 1468
+max_blksize = 1468
+default_windowsize = 8
+max_concurrent_transfers = 128
+
+[http_boot]
+enabled = true
+bind_port = 8080
+boot_assets_dir = "C:\\ProgramData\\ArwanDiskless\\httpboot"
+ram_cache_boot_wim = true
+
+[iscsi]
+enabled = true
+bind_port = 3260
+target_iqn_prefix = "iqn.2026-01.id.arwandiskless"
+max_sessions = 128
+max_recv_data_segment_length = 262144
+first_burst_length = 262144
+max_burst_length = 1048576
+
+[storage]
+master_images_dir = "D:\\ArwanImages"
+active_master_image = "win11-24h2-valorant-clean.raw"
+# Master read cache in RAM (MB). Recommended: 32768-65536 MB on 64-128 GB server for 60 clients.
+master_ram_cache_mb = 16384
+driver_repo_dir = "D:\\ArwanDriverRepo"
+
+[writeback]
+# Dedicated physical NVMe/SSD scratch volume for volatile per-client write-back deltas.
+# Every client disconnect or PXE reboot immediately discards its delta.
+ssd_scratch_dir = "E:\\ArwanWriteback"
+# Dual-layer write-back: RAM L1 cache per client before spilling to dedicated write-back SSD.
+ram_cache_per_client_mb = 128
+max_writeback_per_client_gb = 32
+block_size_bytes = 4096
+reset_on_disconnect = true
+reset_on_pxe_discover = true

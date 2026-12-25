@@ -1,0 +1,74 @@
+name: Release Build & SignPath Foundation Signing
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-unsigned-artifacts:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Open-Source Repository (Apache-2.0)
+        uses: actions/checkout@v4
+
+      - name: Install Rust Stable (x86_64-pc-windows-msvc)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Run Workspace Unit Tests
+        run: cargo test --workspace
+
+      - name: Build Native Release Binaries & MSI Installer
+        shell: pwsh
+        run: |
+          .\scripts\build.ps1 -SkipTests -OutDir dist
+
+      - name: Bundle First-Party Artifacts for SignPath
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path signpath-staging | Out-Null
+          Copy-Item target\release\arwan-diskless-service.exe signpath-staging\
+          Copy-Item target\release\arwan-diskless-console.exe signpath-staging\
+          Copy-Item target\release\arwan-image-tool.exe signpath-staging\
+          Copy-Item dist\arwan-diskless-server.msi signpath-staging\
+          Compress-Archive -Path signpath-staging\* -DestinationPath arwan-diskless-unsigned.zip -Force
+
+      - name: Upload Unsigned Release Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: arwan-diskless-unsigned
+          path: arwan-diskless-unsigned.zip
+
+  sign-via-signpath-foundation:
+    needs: build-unsigned-artifacts
+    runs-on: windows-latest
+    # SignPath Foundation free code signing applies exclusively to OSI-approved open-source
+    # projects built from public repository source with zero proprietary components.
+    # Third-party NIC/GPU vendor drivers are NOT bundled or signed by Arwan; they keep their vendor signatures.
+    steps:
+      - name: Submit First-Party EXE & MSI Bundle to SignPath
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: arwan-diskless
+          signing-policy-slug: release-signing
+          github-artifact-id: arwan-diskless-unsigned
+          wait-for-completion: true
+          output-artifact-directory: signed-output
+
+      - name: Publish Signed Release Artifacts
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: signed-output/*
+          body: |
+            ### Signing Policy Notice
+            All first-party binaries (`arwan-diskless-service.exe`, `arwan-diskless-console.exe`, `arwan-image-tool.exe`, and `arwan-diskless-server.msi`) are built transparently from this Apache-2.0 repository and code-signed via **SignPath Foundation**.
+            Third-party NIC and GPU drivers stored in your local repository are vendor-provided and retain their original Microsoft WHQL / vendor signatures.

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Arwan Diskless — WiX Toolset v3 MSI Installer Manifest
+  Packages:
+    1. arwan-diskless-service.exe (Auto-start 24/7 Windows Service with automatic failure recovery)
+    2. arwan-diskless-console.exe (Pure-Rust egui management companion + Start Menu shortcut)
+    3. arwan-image-tool.exe       (Master Image Upload & DISM Driver Injection Tool + Start Menu shortcut)
+    4. %ProgramData%\ArwanDiskless\config.toml (Default configuration, preserved across upgrades)
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <Product Id="*"
+           Name="Arwan Diskless Server"
+           Language="1033"
+           Version="0.1.0.0"
+           Manufacturer="Arwan Diskless Contributors"
+           UpgradeCode="E4F97A22-91B1-4C0E-B32D-87C0B9214D10">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Platform="x64"
+             Description="Native Rust Windows Diskless SAN-Boot Server, Console, and Master Image Tool" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Arwan Diskless Server is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="APPLICATIONFOLDER" Name="ArwanDiskless">
+          <Directory Id="BinDir" Name="bin" />
+        </Directory>
+      </Directory>
+
+      <Directory Id="CommonAppDataFolder">
+        <Directory Id="ProgramDataArwan" Name="ArwanDiskless" />
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="Arwan Diskless" />
+      </Directory>
+    </Directory>
+
+    <ComponentGroup Id="ServerBinaries" Directory="BinDir">
+      <Component Id="ServiceBinary" Guid="A93F2180-D722-4849-A098-31B54C16F001" Win64="yes">
+        <File Id="ArwanServiceExe"
+              Name="arwan-diskless-service.exe"
+              Source="target\release\arwan-diskless-service.exe"
+              KeyPath="yes" />
+
+        <ServiceInstall Id="ArwanDisklessServiceInstall"
+                        Type="ownProcess"
+                        Name="ArwanDisklessService"
+                        DisplayName="Arwan Diskless Master Service"
+                        Description="Always-on pure-Rust DHCP, TFTP, HTTP/iPXE, iSCSI target, and volatile write-back engine."
+                        Start="auto"
+                        Account="LocalSystem"
+                        ErrorControl="normal"
+                        Vital="yes">
+          <util:ServiceConfig FirstFailureActionType="restart"
+                              SecondFailureActionType="restart"
+                              ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="5"
+                              ResetPeriodInDays="1" />
+        </ServiceInstall>
+
+        <ServiceControl Id="ArwanDisklessServiceControl"
+                        Name="ArwanDisklessService"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+      </Component>
+
+      <Component Id="ConsoleBinary" Guid="A93F2180-D722-4849-A098-31B54C16F002" Win64="yes">
+        <File Id="ArwanConsoleExe"
+              Name="arwan-diskless-console.exe"
+              Source="target\release\arwan-diskless-console.exe"
+              KeyPath="yes" />
+      </Component>
+
+      <Component Id="ImageToolBinary" Guid="A93F2180-D722-4849-A098-31B54C16F003" Win64="yes">
+        <File Id="ArwanImageToolExe"
+              Name="arwan-image-tool.exe"
+              Source="target\release\arwan-image-tool.exe"
+              KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="DefaultConfig" Directory="ProgramDataArwan">
+      <Component Id="ConfigTomlComponent" Guid="A93F2180-D722-4849-A098-31B54C16F004" NeverOverwrite="yes" Permanent="yes">
+        <File Id="DefaultConfigToml"
+              Name="config.toml"
+              Source="config\config.toml"
+              KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="StartMenuShortcuts" Directory="ApplicationProgramsFolder">
+      <Component Id="ConsoleShortcutComponent" Guid="A93F2180-D722-4849-A098-31B54C16F005">
+        <Shortcut Id="ConsoleStartMenuShortcut"
+                  Name="Arwan Diskless Console"
+                  Description="Manage Arwan Diskless Server without stopping the background service"
+                  Target="[BinDir]arwan-diskless-console.exe"
+                  WorkingDirectory="BinDir" />
+        <Shortcut Id="ImageToolStartMenuShortcut"
+                  Name="Arwan Master Image Upload Tool"
+                  Description="Capture, DISM inject NIC/GPU drivers, validate, and publish Windows 11 master images"
+                  Target="[BinDir]arwan-image-tool.exe"
+                  WorkingDirectory="BinDir" />
+        <RemoveFolder Id="CleanStartMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\ArwanDiskless"
+                       Name="installed"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="ProductFeature" Title="Arwan Diskless Server Suite" Level="1">
+      <ComponentGroupRef Id="ServerBinaries" />
+      <ComponentGroupRef Id="DefaultConfig" />
+      <ComponentGroupRef Id="StartMenuShortcuts" />
+    </Feature>
+  </Product>
+</Wix>

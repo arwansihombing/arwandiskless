@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shared-lib",
+    "crates/server",
+    "crates/console",
+    "crates/image-tool",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.78"
+license = "Apache-2.0"
+authors = ["Arwan Diskless Contributors"]
+repository = "https://github.com/arwan-diskless/arwan-diskless"
+description = "Native Windows diskless SAN-boot server, console, and master image tool written in pure Rust."
+
+[workspace.dependencies]
+anyhow = "1.0"
+bytes = "1.7"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+eframe = "0.29"
+egui = "0.29"
+parking_lot = "0.12"
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "1.0"
+tokio = { version = "1.40", features = ["full"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.10", features = ["v4", "serde"] }
+windows-service = "0.7"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
