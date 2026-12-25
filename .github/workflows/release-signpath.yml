@@ -71,7 +71,7 @@ jobs:
           Compress-Archive -Path signpath-staging\* -DestinationPath arwan-diskless-unsigned.zip -Force
 
       - name: Upload Unsigned Release Bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: arwan-diskless-unsigned
           path: arwan-diskless/arwan-diskless-unsigned.zip
