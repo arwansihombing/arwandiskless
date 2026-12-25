@@ -38,6 +38,13 @@ try {
     $WixObj = Join-Path $OutDir "main.wixobj"
     $MsiOut = Join-Path $OutDir "arwan-diskless-server.msi"
 
+    if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue) -and $env:WIX) {
+        $wixBin = Join-Path $env:WIX "bin"
+        if (Test-Path $wixBin) {
+            $env:PATH = "$wixBin;$env:PATH"
+        }
+    }
+
     if (Get-Command candle.exe -ErrorAction SilentlyContinue) {
         candle.exe -arch x64 -ext WixUtilExtension -out $WixObj "wix\main.wxs"
         light.exe -ext WixUtilExtension -out $MsiOut $WixObj

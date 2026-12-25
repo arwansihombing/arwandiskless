@@ -61,7 +61,7 @@ export default function App() {
   const handleDownloadWorkspace = () => {
     const zipBytes = buildZipArchive(
       WORKSPACE_FILES.map((f) => ({
-        path: `arwan-diskless/${f.path}`,
+        path: f.path.startsWith('.github/') ? f.path : `arwan-diskless/${f.path}`,
         content: f.content,
       })),
     );

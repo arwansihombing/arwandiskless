@@ -1,4 +1,4 @@
-import releaseSignpathYaml from '../../arwan-diskless/.github/workflows/release-signpath.yml?raw';
+import releaseSignpathYaml from '../../.github/workflows/release-signpath.yml?raw';
 
 export interface WorkspaceFile {
   path: string;
